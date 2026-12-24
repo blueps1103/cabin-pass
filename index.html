@@ -2596,6 +2596,28 @@
       window.matchMedia("(prefers-reduced-motion: reduce)").matches;
     window.scrollTo({ top: 0, behavior: reduce ? "auto" : "smooth" });
   });
+  /* 상세를 펼치면 그 카드의 맨 위가 고정 헤더+검색창 바로 아래에 오도록 스크롤한다.
+     상세가 커서 아래쪽만 보이거나 카드 제목이 헤더·검색창에 가려지는 것을 막기 위함이다. */
+  function scrollOpenEntryToTop(id){
+    var heads = document.querySelectorAll('#list [data-action="toggle"]');
+    var card = null;
+    for (var i = 0; i < heads.length; i++){
+      if (heads[i].getAttribute("data-id") === id){
+        card = heads[i].closest ? (heads[i].closest(".entry") || heads[i]) : heads[i];
+        break;
+      }
+    }
+    if (!card) return;
+    var header = document.querySelector("header.top");
+    var search = document.querySelector(".search");
+    var offset = (header ? header.offsetHeight : 0) +
+      (search ? search.offsetHeight : 0) + 8;
+    var top = card.getBoundingClientRect().top +
+      (window.scrollY || window.pageYOffset || 0) - offset;
+    var reduce = window.matchMedia &&
+      window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+    window.scrollTo({ top: Math.max(0, top), behavior: reduce ? "auto" : "smooth" });
+  }
   $("list").addEventListener("click", function(ev){
     var btn = ev.target.closest("[data-action]");
     if (!btn) return;
@@ -2606,6 +2628,11 @@
       openId = openId === id ? null : id;
       if (openId !== id) delete shownIds[id];
       render();
+      if (openId === id){
+        if (window.requestAnimationFrame)
+          requestAnimationFrame(function(){ scrollOpenEntryToTop(id); });
+        else scrollOpenEntryToTop(id);
+      }
     } else if (!entry) return;
     else if (action === "copy-user") copyText(entry.username, "아이디를");
     else if (action === "copy-pw") copyText(entry.password, "비밀번호를");
@@ -2686,7 +2713,16 @@
     $("editDelete").hidden = !entry;
     showError("editError", "");
     openSheet("editBackdrop");
-    if (!entry) setTimeout(function(){ try { $("fTitle").focus({ preventScroll: true }); } catch(e){} }, 80);
+    /* 수정·추가 모두 시트를 맨 위부터 보여준다: 이전에 스크롤해 둔 위치가 남지 않게 되돌리고 첫 입력란에 포커스 */
+    var editSheet = document.querySelector("#editBackdrop .sheet");
+    if (editSheet) editSheet.scrollTop = 0;
+    if ($("catPick")) $("catPick").scrollTop = 0;
+    setTimeout(function(){
+      if (editSheet) editSheet.scrollTop = 0;
+      try { $("fTitle").focus({ preventScroll: true }); }
+      catch(e){ try { $("fTitle").focus(); } catch(e2){} }
+      if (editSheet) editSheet.scrollTop = 0;
+    }, 80);
   }
   $("addBtn").addEventListener("click", function(){ openEdit(null); });
   $("emptyAddBtn").addEventListener("click", function(){ openEdit(null); });
