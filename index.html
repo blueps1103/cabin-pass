@@ -79,6 +79,11 @@
 
   .warn{background:var(--warn-bg);border:1px solid var(--warn-line);color:var(--warn-ink);border-radius:13px;padding:13px 15px;font-size:14px;margin:0 0 16px}
   .warn strong{display:block;margin-bottom:3px}
+  .backup-banner{display:flex;align-items:center;gap:10px;flex-wrap:wrap;background:var(--warn-bg);border:1px solid var(--warn-line);color:var(--warn-ink);border-radius:16px;padding:14px 14px 14px 16px;margin-bottom:16px}
+  .backup-banner .bb-text{flex:1 1 210px;min-width:0;font-size:13.5px;line-height:1.5}
+  .backup-banner .bb-text strong{display:block;font-size:15px;margin-bottom:2px}
+  .backup-banner .btn{flex:none}
+  .backup-banner .bb-close{flex:none;width:40px;height:40px;border:0;border-radius:10px;background:transparent;color:var(--warn-ink);font-size:16px}
   .error{background:var(--danger-soft);color:var(--danger);border-radius:12px;padding:11px 14px;font-size:14px;font-weight:600;margin:0 0 14px}
   .hint{font-size:13px;color:var(--muted);margin:-6px 0 14px}
   .meter{height:6px;border-radius:99px;background:var(--line);overflow:hidden;margin:-4px 0 8px}
@@ -385,6 +390,12 @@
 
     <div class="segmented" id="filterBar" role="group" aria-label="그룹"></div>
 
+    <div class="backup-banner" id="backupBanner" hidden role="status">
+      <div class="bb-text"><strong id="backupBannerTitle"></strong><span id="backupBannerText"></span></div>
+      <button type="button" class="btn primary small" id="backupBannerBtn">백업 파일 내려받기</button>
+      <button type="button" class="bb-close" id="backupBannerClose" aria-label="백업 안내 닫기">✕</button>
+    </div>
+
     <div id="list"></div>
 
     <div class="empty" id="emptyState" hidden>
@@ -458,6 +469,7 @@
     <div class="grab" aria-hidden="true"></div>
     <h2 id="settingsTitle">설정</h2>
     <div class="warn"><strong>백업과 복구 키가 곧 복구 수단이에요</strong>이 기기의 브라우저 데이터가 지워지면 백업 파일이 있어야 되찾을 수 있고, 마스터 비밀번호를 잊으면 복구 키로 열 수 있습니다. 암호화된 백업 파일과 복구 키를 각각 안전한 곳에 따로 보관하세요. 백업 파일도 마스터 비밀번호나 복구 키 없이는 열리지 않습니다.</div>
+    <p class="hint" id="lastBackupLabel" style="margin:0 0 14px"></p>
     <p class="hint" style="margin:0 0 14px">GitHub Pages 주소로 열면 한 번 연 뒤에는 오프라인에서도 동작합니다. Safari나 Chrome에서 그 주소를 열고 공유 메뉴에서 <strong>홈 화면에 추가</strong>를 선택하세요. 홈 화면 아이콘은 index.html과 같은 폴더에 <strong>apple-touch-icon.png</strong>와 <strong>icon-512.png</strong>가 함께 올라가 있어야 자물쇠 그림으로 나옵니다. 아이콘이 글자로 나오면 두 파일을 올린 뒤 기존 홈 화면 아이콘을 지우고 다시 추가하세요. 추가한 뒤에는 홈 화면의 Cabin-Pass 아이콘으로 여는 것을 기준으로 삼으세요. 브라우저와 홈 화면 앱은 저장 공간이 다를 수 있으니, 옮길 때는 암호화 백업 파일을 이용하세요. 계정 데이터는 GitHub에 올라가지 않고 이 기기 안에만 암호화되어 저장됩니다.</p>
     <button type="button" class="menu-item" id="exportBtn">
       <span class="t"><strong>암호화 백업 내보내기 (기본 백업)</strong><span>지금 보관함을 암호화된 파일로 내려받기</span></span><span aria-hidden="true">›</span>
@@ -665,6 +677,9 @@
   var shownIds = {};
   var editingId = null;
   var editingCategory = "personal";
+  var lastBackupAt = null; // 마지막 백업/엑셀 내보내기 시각 (암호화된 보관함 안에 함께 저장)
+  var backupChangePrompt = false; // 계정 추가/수정/삭제 뒤 백업 안내 표시 중
+  var backupOverdueDismissed = false; // 닫으면 이번에 연 동안은 7일 안내를 다시 띄우지 않음
   var lockTimer = null;
   var lockDeadline = 0;
   var tickTimer = null;
@@ -1557,7 +1572,8 @@
   }
   function encryptVault(){
     var plain = enc.encode(JSON.stringify(
-      { version: 1, categories: categories, entries: entries }));
+      { version: 1, categories: categories, entries: entries,
+        lastBackupAt: lastBackupAt }));
     return encryptComponent(vaultKeyBytes, plain, CTX_VAULT_DATA)
       .then(function(comp){
         var usesFallback = comp.alg === ALG_CTR_HMAC ||
@@ -1694,7 +1710,9 @@
     ).then(function(plain){
       var parsed = JSON.parse(dec.decode(plain));
       var list = Array.isArray(parsed.entries) ? parsed.entries : [];
+      var lb = parsed.lastBackupAt;
       return { entries: list,
+        lastBackupAt: (typeof lb === "string" && !isNaN(Date.parse(lb))) ? lb : null,
         categories: normalizeCategories(parsed.categories, list) };
     });
   }
@@ -1708,6 +1726,7 @@
             return decryptDataWithDek(dekBytes, blob).then(function(data){
               return { dekBytes: dekBytes, masterWrap: masterWrapFromBlob(blob),
                 recoveryWrap: parseRecoveryWrap(blob), migrated: false,
+                lastBackupAt: data.lastBackupAt,
                 entries: data.entries, categories: data.categories };
             });
           });
@@ -1725,7 +1744,7 @@
             return { dekBytes: dekBytes,
               masterWrap: { salt: salt, iterations: iterations,
                 alg: wrapped.alg, iv: wrapped.iv, data: wrapped.data },
-              recoveryWrap: null, migrated: true,
+              recoveryWrap: null, migrated: true, lastBackupAt: null,
               entries: list,
               categories: normalizeCategories(parsed.categories, list) };
           });
@@ -1749,6 +1768,7 @@
         return decryptDataWithDek(dekBytes, blob).then(function(data){
           return { dekBytes: dekBytes, masterWrap: masterWrapFromBlob(blob),
             recoveryWrap: wrap, migrated: false,
+            lastBackupAt: data.lastBackupAt,
             entries: data.entries, categories: data.categories };
         });
       }).catch(function(){
@@ -1762,6 +1782,9 @@
     recoveryWrap = result.recoveryWrap;
     entries = result.entries;
     categories = result.categories;
+    lastBackupAt = result.lastBackupAt || null;
+    backupChangePrompt = false;
+    backupOverdueDismissed = false;
     return Promise.resolve();
   }
   /* VAULT-CRYPTO-END */
@@ -1816,6 +1839,9 @@
     masterPassword = null;
     entries = [];
     categories = defaultCategories();
+    lastBackupAt = null;
+    backupChangePrompt = false;
+    backupOverdueDismissed = false;
     filter = "all";
     editingCategory = "personal";
     openId = null;
@@ -1855,6 +1881,70 @@
   });
   document.addEventListener("visibilitychange", function(){
     if (document.hidden && vaultKeyBytes && Date.now() > lockDeadline) lock("자동으로 잠겼어요");
+  });
+
+  /* ---------- 백업 안내 ----------
+     자동 파일 저장은 웹앱이 할 수 없으므로, 버튼을 눌러 내려받는 습관을 돕는다.
+     계정을 바꾸면 안내를 띄우고(닫으면 그 변경에 대해서는 다시 강요하지 않음),
+     백업 기록이 없거나 7일 이상 지났으면 목록 상단에 권유 배너를 띄운다. */
+  var BACKUP_OVERDUE_MS = 7 * 24 * 60 * 60 * 1000;
+  function lastBackupTime(){
+    var t = lastBackupAt ? Date.parse(lastBackupAt) : NaN;
+    return isNaN(t) ? null : t;
+  }
+  function backupAgeText(){
+    var t = lastBackupTime();
+    if (t === null) return "아직 백업한 기록이 없어요.";
+    var d = new Date(t);
+    var stamp = d.getFullYear() + "-" + pad2(d.getMonth() + 1) + "-" + pad2(d.getDate());
+    var days = Math.floor((Date.now() - t) / (24 * 60 * 60 * 1000));
+    return "마지막 백업: " + stamp + (days > 0 ? " (" + days + "일 전)" : " (오늘)");
+  }
+  function backupOverdue(){
+    if (!entries.length) return false;
+    var t = lastBackupTime();
+    return t === null || Date.now() - t >= BACKUP_OVERDUE_MS;
+  }
+  function updateBackupBanner(){
+    var label = $("lastBackupLabel");
+    if (label) label.textContent = backupAgeText();
+    var banner = $("backupBanner");
+    if (!banner) return;
+    if (backupChangePrompt){
+      $("backupBannerTitle").textContent = "바뀐 내용을 백업해 두세요";
+      $("backupBannerText").textContent =
+        "계정이 추가·수정·삭제됐어요. " + backupAgeText() +
+        " 백업 파일을 내려받아 파일 앱이나 iCloud Drive에 보관하세요.";
+      banner.hidden = false;
+      return;
+    }
+    if (!backupOverdueDismissed && backupOverdue()){
+      $("backupBannerTitle").textContent = lastBackupTime() === null
+        ? "아직 백업한 적이 없어요" : "백업한 지 7일이 지났어요";
+      $("backupBannerText").textContent = backupAgeText() +
+        " 홈 화면 아이콘이나 브라우저 데이터가 지워지면 백업 파일이 있어야 되찾을 수 있어요.";
+      banner.hidden = false;
+      return;
+    }
+    banner.hidden = true;
+  }
+  function promptBackupAfterChange(){
+    backupChangePrompt = true;
+    updateBackupBanner();
+  }
+  function markBackupDone(){
+    lastBackupAt = new Date().toISOString();
+    backupChangePrompt = false;
+    backupOverdueDismissed = false;
+    updateBackupBanner();
+    /* 날짜를 암호화된 보관함 안에 남긴다 (저장에 실패해도 방금 받은 파일은 유효) */
+    if (vaultKeyBytes) saveVault().catch(function(){});
+  }
+  $("backupBannerBtn").addEventListener("click", function(){ $("exportBtn").click(); });
+  $("backupBannerClose").addEventListener("click", function(){
+    backupChangePrompt = false;
+    backupOverdueDismissed = true;
+    updateBackupBanner();
   });
 
   /* ---------- 목록 렌더링 ---------- */
@@ -1907,6 +1997,7 @@
     var c = counts();
     if (filter !== "all" && catIndex(filter) === 999) filter = "all";
     renderFilters(c);
+    updateBackupBanner();
 
     var list = visibleEntries();
     var searching = $("searchInput").value.trim() !== "";
@@ -2459,6 +2550,9 @@
       "암호화 준비 중… 조금 걸릴 수 있어요");
     entries = [];
     categories = defaultCategories();
+    lastBackupAt = null;
+    backupChangePrompt = false;
+    backupOverdueDismissed = false;
     try {
       vaultKeyBytes = randomBytes(32);
     } catch (e) {
@@ -2644,7 +2738,9 @@
       function(){
         entries = entries.filter(function(e){ return e.id !== entry.id; });
         if (openId === entry.id) openId = null;
-        saveVault().then(function(){ render(); toast("삭제했어요"); });
+        saveVault().then(function(){
+          promptBackupAfterChange(); render(); toast("삭제했어요");
+        });
       });
   }
   $("lockBtn").addEventListener("click", function(){ lock("잠갔어요"); });
@@ -2767,6 +2863,7 @@
       setBusy(btn, false, "저장");
       closeSheet("editBackdrop");
       if (filter !== "all" && filter !== data.category) filter = "all";
+      promptBackupAfterChange();
       render();
       toast("저장했어요");
     }).catch(function(){
@@ -2813,6 +2910,7 @@
     renderCategoryManage();
     updateRecoveryMenu();
     updateRepairMenu();
+    updateBackupBanner();
     openSheet("settingsBackdrop");
   });
   $("settingsClose").addEventListener("click", function(){ closeSheet("settingsBackdrop"); });
@@ -2834,6 +2932,7 @@
       a.click();
       document.body.removeChild(a);
       setTimeout(function(){ URL.revokeObjectURL(url); }, 4000);
+      markBackupDone();
       toast("백업 파일을 내려받았어요. 안전한 곳에 보관하세요");
     }).catch(function(){ toast("백업을 만들지 못했어요"); });
   });
@@ -4366,6 +4465,7 @@
             a.click();
             document.body.removeChild(a);
             setTimeout(function(){ URL.revokeObjectURL(url); }, 4000);
+            markBackupDone();
             toast("암호 걸린 엑셀 파일을 내려받았어요. 열 때 마스터 비밀번호를 입력하세요");
           })
           .catch(function(){ toast("엑셀 파일을 만들지 못했어요"); })
@@ -4436,6 +4536,7 @@
         var count = applyImportedRows(importRows);
         saveVault().then(function(){
           closeSheet("settingsBackdrop");
+          promptBackupAfterChange();
           render();
           toast("엑셀에서 계정 " + count + "개를 가져왔어요");
         }).catch(function(){
@@ -4696,6 +4797,7 @@
       setBusy(btn, false, "가져오기");
       closeTextImport();
       closeSheet("settingsBackdrop");
+      promptBackupAfterChange();
       render();
       toast("계정 " + count + "개를 가져왔어요" +
         (fresh.length ? " (새 그룹: " + shortNameList(fresh) + ")" : ""));
