@@ -3,13 +3,12 @@
 <head>
 <meta charset="utf-8" />
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
-<meta name="color-scheme" content="light dark" />
-<meta name="theme-color" media="(prefers-color-scheme: light)" content="#101828" />
-<meta name="theme-color" media="(prefers-color-scheme: dark)" content="#0b101c" />
+<meta name="color-scheme" content="light" />
+<meta name="theme-color" content="#ffffff" />
 <meta name="mobile-web-app-capable" content="yes" />
 <meta name="apple-mobile-web-app-capable" content="yes" />
 <meta name="apple-mobile-web-app-title" content="Cabin-Pass" />
-<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
+<meta name="apple-mobile-web-app-status-bar-style" content="default" />
 <meta name="application-name" content="Cabin-Pass" />
 <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; img-src 'self' data: blob:; manifest-src 'self'; worker-src 'self'; connect-src 'none'; base-uri 'none'; form-action 'none'" />
 <link rel="icon" type="image/svg+xml" href="icon.svg" />
@@ -18,6 +17,8 @@
 <title>Cabin-Pass</title>
 <style>
   :root{
+    /* 야간 모드와 연동하지 않고 항상 밝은(흰색) 테마로 고정한다 */
+    color-scheme:light;
     --bg:#eef1f6; --surface:#ffffff; --surface2:#f4f6fa; --ink:#141a26; --muted:#667085;
     --line:#dde3ec; --accent:#0f766e; --accent-ink:#ffffff; --accent-soft:#e0f2f0;
     --navy:#101828; --navy2:#1b2740; --danger:#b42318; --danger-soft:#fef3f2;
@@ -30,20 +31,6 @@
     --radius:16px; --shadow:0 10px 30px rgba(16,24,40,.10);
     /* 고정 헤더 높이: 본문 여백과 검색창 고정 위치의 기준 (JS가 실제 높이로 다시 맞춘다) */
     --topbar-h:calc(74px + env(safe-area-inset-top, 0px));
-  }
-  @media (prefers-color-scheme: dark){
-    :root{
-      --bg:#0b101c; --surface:#151d2e; --surface2:#1b2539; --ink:#eef2f8; --muted:#98a5bb;
-      --line:#28344c; --accent:#2dd4bf; --accent-ink:#06231f; --accent-soft:#123b37;
-      --navy:#0b101c; --navy2:#16213a; --danger:#f97066; --danger-soft:#3a1a18;
-      --warn-bg:#33270e; --warn-line:#7a5a14; --warn-ink:#fbd38d;
-      --company:#b79cff; --company-soft:#2a2145;
-      --hue0:#84adff; --hue0-soft:#1d2b4a;
-      --hue1:#fec84b; --hue1-soft:#3a2c0e;
-      --hue2:#faa7e0; --hue2-soft:#3d1a30;
-      --hue3:#b2b8e6; --hue3-soft:#252a4d;
-      --shadow:0 10px 30px rgba(0,0,0,.45);
-    }
   }
   *{box-sizing:border-box}
   html{-webkit-text-size-adjust:100%;scroll-padding-top:calc(var(--topbar-h) + 82px)}
@@ -124,7 +111,6 @@
   .top-inner h1 small{display:block;font-size:12.5px;font-weight:500;color:var(--muted);letter-spacing:0;margin-top:1px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
   .icon-btn{width:48px;height:48px;flex:none;border-radius:12px;border:1px solid var(--line);background:var(--surface2);display:grid;place-items:center;font-size:18px}
   .icon-btn.lock{background:var(--navy);border-color:var(--navy);color:#fff;width:auto;min-height:48px;padding:0 15px;font-size:14px;font-weight:700;gap:6px;display:inline-flex}
-  @media (prefers-color-scheme: dark){.icon-btn.lock{background:var(--surface2);border-color:var(--line)}}
 
   /* 긴 목록에서도 찾을 수 있게 검색창은 고정 헤더 바로 아래에 붙어 따라온다 (불투명 배경) */
   .search{
