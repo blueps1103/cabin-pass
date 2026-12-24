@@ -136,12 +136,14 @@
   .search .mag{position:absolute;left:14px;top:calc(50% + 2px);transform:translateY(-50%);color:var(--muted);pointer-events:none;display:grid}
   .search .clear{position:absolute;right:5px;top:calc(50% + 2px);transform:translateY(-50%);width:40px;height:40px;border:0;border-radius:10px;background:transparent;color:var(--muted);font-size:17px}
 
-  .segmented{display:flex;flex-wrap:wrap;gap:4px;background:var(--surface2);border:1px solid var(--line);border-radius:13px;padding:4px;margin-bottom:16px}
-  .segmented button{flex:1 1 auto;min-height:42px;padding:6px 14px;border:0;border-radius:9px;background:transparent;font-weight:600;color:var(--muted);font-size:15px;white-space:nowrap}
+  /* flex로 늘리면 마지막 줄에 혼자 남은 그룹 버튼이 줄 전체 너비로 커지므로,
+     모든 줄이 같은 너비의 칸을 쓰는 그리드로 배치한다 */
+  .segmented{display:grid;grid-template-columns:repeat(auto-fit,minmax(72px,1fr));gap:4px;background:var(--surface2);border:1px solid var(--line);border-radius:13px;padding:4px;margin-bottom:16px}
+  .segmented button{min-width:0;min-height:42px;padding:6px 8px;border:0;border-radius:9px;background:transparent;font-weight:600;color:var(--muted);font-size:15px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
   .segmented button[aria-pressed="true"]{background:var(--surface);color:var(--ink);box-shadow:0 1px 5px rgba(16,24,40,.14)}
   .segmented .n{font-size:12px;opacity:.75;margin-left:3px}
   .segmented.expanded{max-height:38dvh;overflow-y:auto}
-  .segmented button.more{color:var(--accent);font-weight:800}
+  .segmented button.more{color:var(--accent);font-weight:800;grid-column:span 2}
 
   .entry{background:var(--surface);border:1px solid var(--line);border-radius:var(--radius);margin-bottom:10px;overflow:hidden}
   .entry-head{width:100%;display:flex;align-items:center;gap:12px;padding:14px 14px 14px 16px;background:none;border:0;text-align:left;min-height:68px}
@@ -215,8 +217,10 @@
   .sheet h2{margin:0 0 16px;font-size:19px}
   .sheet .row2{display:grid;grid-template-columns:1fr 1fr;gap:12px}
   .field-label{display:block;font-size:13px;font-weight:600;color:var(--muted);margin-bottom:6px}
-  .cat-pick{display:flex;flex-wrap:wrap;gap:8px;margin-bottom:10px;max-height:190px;overflow-y:auto}
-  .cat-pick button{flex:1 1 auto;min-height:48px;padding:8px 16px;border-radius:12px;border:1.5px solid var(--line);background:var(--surface2);font-weight:700;color:var(--muted);white-space:nowrap}
+  /* 목록 필터와 같은 이유로 그리드 사용: 그룹이 몇 개든 버튼 너비가 모두 같고,
+     마지막 줄의 버튼도 윗줄과 같은 크기로 왼쪽부터 정렬된다 */
+  .cat-pick{display:grid;grid-template-columns:repeat(auto-fit,minmax(96px,1fr));gap:8px;margin-bottom:10px;max-height:190px;overflow-y:auto}
+  .cat-pick button{min-width:0;min-height:48px;padding:8px 10px;border-radius:12px;border:1.5px solid var(--line);background:var(--surface2);font-weight:700;color:var(--muted);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
   .cat-pick button[aria-pressed="true"]{border-color:var(--accent);background:var(--accent-soft);color:var(--accent)}
   .cat-pick button.company[aria-pressed="true"]{border-color:var(--company);background:var(--company-soft);color:var(--company)}
   .cat-pick button.hue0[aria-pressed="true"]{border-color:var(--hue0);background:var(--hue0-soft);color:var(--hue0)}
@@ -1886,8 +1890,8 @@
       });
     }
     visible.forEach(function(cat){
-      html += '<button type="button" data-filter="' + esc(cat.id) + '" aria-pressed="' +
-        (filter === cat.id) + '">' + esc(cat.name) +
+      html += '<button type="button" data-filter="' + esc(cat.id) + '" title="' + esc(cat.name) +
+        '" aria-pressed="' + (filter === cat.id) + '">' + esc(cat.name) +
         '<span class="n">' + (c.byCat[cat.id] || "") + "</span></button>";
     });
     if (collapsible){
@@ -2223,13 +2227,17 @@
     confirmWipeVault();
   });
 
-  /* 비밀번호 보기 토글 */
+  /* 비밀번호 보기 토글: 가려져 있으면 '보기', 보이면 '숨기기'.
+     입력란 종류를 코드로 바꿀 때도 이 함수로 버튼 문구를 함께 맞춘다. */
+  function syncPwToggle(input){
+    var btn = document.querySelector('[data-toggle="' + input.id + '"]');
+    if (btn) btn.textContent = input.type === "password" ? "보기" : "숨기기";
+  }
   document.querySelectorAll("[data-toggle]").forEach(function(btn){
     btn.addEventListener("click", function(){
       var input = $(btn.getAttribute("data-toggle"));
-      var show = input.type === "password";
-      input.type = show ? "text" : "password";
-      btn.textContent = show ? "숨기기" : "보기";
+      input.type = input.type === "password" ? "text" : "password";
+      syncPwToggle(input);
     });
   });
 
@@ -2656,7 +2664,7 @@
   function renderCatPick(){
     $("catPick").innerHTML = categories.map(function(cat){
       var cls = catClass(cat.id);
-      return '<button type="button" data-cat="' + esc(cat.id) + '"' +
+      return '<button type="button" data-cat="' + esc(cat.id) + '" title="' + esc(cat.name) + '"' +
         (cls ? ' class="' + cls + '"' : "") +
         ' aria-pressed="' + (editingCategory === cat.id) + '">' + esc(cat.name) + "</button>";
     }).join("");
@@ -2705,7 +2713,9 @@
     $("fTitle").value = entry ? entry.title : "";
     $("fUsername").value = entry ? (entry.username || "") : "";
     $("fPassword").value = entry ? (entry.password || "") : "";
+    /* 열 때는 항상 가려진 상태 + '보기'로 시작 (이전에 눌러 둔 '숨기기'가 남지 않게) */
     $("fPassword").type = "password";
+    syncPwToggle($("fPassword"));
     $("fUrl").value = entry ? (entry.url || "") : "";
     $("fNotes").value = entry ? (entry.notes || "") : "";
     $("fNotes2").value = entry ? (entry.notes2 || "") : "";
@@ -2805,6 +2815,7 @@
     }
     $("fPassword").value = chars.join("");
     $("fPassword").type = "text";
+    syncPwToggle($("fPassword"));
     toast(len + "자 비밀번호를 만들었어요");
   });
 
