@@ -28,6 +28,8 @@
     --hue2:#c11574; --hue2-soft:#fdf2fa;
     --hue3:#363f72; --hue3-soft:#eef0f7;
     --radius:16px; --shadow:0 10px 30px rgba(16,24,40,.10);
+    /* 고정 헤더 높이: 본문 여백과 검색창 고정 위치의 기준 (JS가 실제 높이로 다시 맞춘다) */
+    --topbar-h:calc(74px + env(safe-area-inset-top, 0px));
   }
   @media (prefers-color-scheme: dark){
     :root{
@@ -44,7 +46,7 @@
     }
   }
   *{box-sizing:border-box}
-  html{-webkit-text-size-adjust:100%}
+  html{-webkit-text-size-adjust:100%;scroll-padding-top:calc(var(--topbar-h) + 82px)}
   body{
     margin:0; background:var(--bg); color:var(--ink);
     font-family:-apple-system,BlinkMacSystemFont,"Apple SD Gothic Neo","Malgun Gothic","Segoe UI",sans-serif;
@@ -57,7 +59,7 @@
   .wrap{max-width:600px;margin:0 auto;padding:0 16px 110px}
 
   /* ---------- lock / setup ---------- */
-  .lock-screen{min-height:100dvh;display:flex;flex-direction:column;justify-content:center;padding:28px 16px calc(28px + max(env(safe-area-inset-bottom,0px), var(--bottom-padding,0px)))}
+  .lock-screen{min-height:100dvh;display:flex;flex-direction:column;justify-content:center;padding:calc(28px + env(safe-area-inset-top, 0px)) 16px calc(28px + max(env(safe-area-inset-bottom,0px), var(--bottom-padding,0px)))}
   .lock-card{width:100%;max-width:440px;margin:0 auto;background:var(--surface);border:1px solid var(--line);border-radius:24px;box-shadow:var(--shadow);overflow:hidden}
   .lock-hero{background:linear-gradient(150deg,var(--navy2),var(--navy));color:#fff;padding:30px 26px 24px;text-align:center}
   .lock-hero .mark{width:64px;height:64px;margin:0 auto 14px;border-radius:20px;background:rgba(45,212,191,.16);display:grid;place-items:center}
@@ -102,23 +104,37 @@
   .fineprint{max-width:440px;margin:16px auto 0;text-align:center;color:var(--muted);font-size:12.5px;line-height:1.6;padding:0 8px}
 
   /* ---------- app ---------- */
+  /* 고정 헤더 높이만큼 본문을 아래로 밀어 첫 내용이 헤더에 가려지지 않게 한다 */
+  #app{padding-top:var(--topbar-h)}
+  /*
+    제목·설정·잠그기 헤더는 스크롤과 무관하게 화면 상단에 고정한다.
+    반투명+블러를 쓰면 크롬에서 목록이 헤더 뒤로 비쳐 흐려지고
+    주소창이 접힐 때 말려 올라간 것처럼 보여 설정 버튼을 누르기 어려우므로,
+    불투명 배경으로 고정하고 safe-area만큼 위 여백을 둬 노치·주소창과 겹치지 않게 한다.
+  */
   header.top{
-    position:sticky;top:0;z-index:20;background:color-mix(in srgb, var(--bg) 88%, transparent);
-    backdrop-filter:blur(14px);-webkit-backdrop-filter:blur(14px);
+    position:fixed;top:0;left:0;right:0;z-index:25;
+    padding-top:env(safe-area-inset-top, 0px);
+    background:var(--surface);
     border-bottom:1px solid var(--line);
+    box-shadow:0 4px 16px rgba(16,24,40,.06);
   }
-  .top-inner{max-width:600px;margin:0 auto;padding:14px 16px 12px;display:flex;align-items:center;gap:10px}
-  .top-inner h1{margin:0;font-size:18px;letter-spacing:-.02em;flex:1;min-width:0}
-  .top-inner h1 small{display:block;font-size:12.5px;font-weight:500;color:var(--muted);letter-spacing:0;margin-top:1px}
-  .icon-btn{width:44px;height:44px;flex:none;border-radius:12px;border:1px solid var(--line);background:var(--surface);display:grid;place-items:center;font-size:18px}
-  .icon-btn.lock{background:var(--navy);border-color:var(--navy);color:#fff;width:auto;padding:0 15px;font-size:14px;font-weight:700;gap:6px;display:inline-flex}
+  .top-inner{max-width:600px;margin:0 auto;padding:13px 16px 12px;display:flex;align-items:center;gap:10px}
+  .top-inner h1{margin:0;font-size:18px;letter-spacing:-.02em;flex:1;min-width:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+  .top-inner h1 small{display:block;font-size:12.5px;font-weight:500;color:var(--muted);letter-spacing:0;margin-top:1px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+  .icon-btn{width:48px;height:48px;flex:none;border-radius:12px;border:1px solid var(--line);background:var(--surface2);display:grid;place-items:center;font-size:18px}
+  .icon-btn.lock{background:var(--navy);border-color:var(--navy);color:#fff;width:auto;min-height:48px;padding:0 15px;font-size:14px;font-weight:700;gap:6px;display:inline-flex}
   @media (prefers-color-scheme: dark){.icon-btn.lock{background:var(--surface2);border-color:var(--line)}}
 
-  .search{position:relative;margin:16px 0 12px}
+  /* 긴 목록에서도 찾을 수 있게 검색창은 고정 헤더 바로 아래에 붙어 따라온다 (불투명 배경) */
+  .search{
+    position:sticky;top:var(--topbar-h);z-index:20;margin:0;padding:16px 0 12px;
+    background:var(--bg);
+  }
   .search input{width:100%;min-height:50px;padding:12px 44px 12px 42px;border:1px solid var(--line);border-radius:14px;background:var(--surface);outline:none}
   .search input:focus{border-color:var(--accent);box-shadow:0 0 0 3px var(--accent-soft)}
-  .search .mag{position:absolute;left:14px;top:50%;transform:translateY(-50%);color:var(--muted);pointer-events:none;display:grid}
-  .search .clear{position:absolute;right:5px;top:50%;transform:translateY(-50%);width:40px;height:40px;border:0;border-radius:10px;background:transparent;color:var(--muted);font-size:17px}
+  .search .mag{position:absolute;left:14px;top:calc(50% + 2px);transform:translateY(-50%);color:var(--muted);pointer-events:none;display:grid}
+  .search .clear{position:absolute;right:5px;top:calc(50% + 2px);transform:translateY(-50%);width:40px;height:40px;border:0;border-radius:10px;background:transparent;color:var(--muted);font-size:17px}
 
   .segmented{display:flex;flex-wrap:wrap;gap:4px;background:var(--surface2);border:1px solid var(--line);border-radius:13px;padding:4px;margin-bottom:16px}
   .segmented button{flex:1 1 auto;min-height:42px;padding:6px 14px;border:0;border-radius:9px;background:transparent;font-weight:600;color:var(--muted);font-size:15px;white-space:nowrap}
@@ -169,6 +185,21 @@
     background:var(--accent);color:var(--accent-ink);font-weight:800;font-size:16px;
     box-shadow:0 12px 28px rgba(15,118,110,.35);display:inline-flex;align-items:center;gap:8px;
   }
+
+  /* 아래로 스크롤하면 계정 추가 버튼 위 오른쪽에 나타나는 맨 위로 버튼 */
+  .to-top{
+    position:fixed;z-index:30;
+    right:max(16px, calc((100vw - 600px) / 2 + 16px));
+    bottom:calc(86px + max(env(safe-area-inset-bottom,0px), var(--bottom-padding,0px)));
+    min-height:44px;padding:10px 16px;border-radius:99px;
+    border:1px solid var(--line);background:var(--surface);color:var(--ink);
+    font-weight:700;font-size:14.5px;box-shadow:var(--shadow);
+    display:inline-flex;align-items:center;gap:6px;
+    opacity:0;visibility:hidden;transform:translateY(8px);pointer-events:none;
+    transition:opacity .2s,transform .2s,visibility .2s;
+  }
+  .to-top.show{opacity:1;visibility:visible;transform:none;pointer-events:auto}
+  @media (prefers-reduced-motion:reduce){.to-top{transition:none}}
 
   /* ---------- sheet / modal ---------- */
   .backdrop{position:fixed;inset:0;z-index:40;background:rgba(8,12,22,.55);display:flex;align-items:flex-end;justify-content:center}
@@ -376,6 +407,11 @@
   <button class="fab" id="addBtn">
     <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round"><path d="M12 5v14M5 12h14"/></svg>
     계정 추가
+  </button>
+
+  <button class="to-top" id="toTopBtn" type="button" aria-label="맨 위로 이동">
+    <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 19V5M5 12l7-7 7 7"/></svg>
+    맨 위로
   </button>
 </div>
 
@@ -1757,8 +1793,21 @@
   function showApp(){
     $("lockScreen").hidden = true;
     $("app").hidden = false;
+    syncTopbarHeight();
+    if (window.requestAnimationFrame) requestAnimationFrame(syncTopbarHeight);
+    updateToTop();
     render();
     resetAutoLock();
+  }
+  /* 고정 검색창이 헤더 높이에 맞춰 붙도록 실제 높이를 CSS 변수에 반영한다 */
+  function syncTopbarHeight(){
+    var h = document.querySelector("header.top");
+    if (h && !$("app").hidden)
+      document.documentElement.style.setProperty("--topbar-h", h.offsetHeight + "px");
+  }
+  function updateToTop(){
+    var btn = $("toTopBtn");
+    if (btn) btn.classList.toggle("show", !$("app").hidden && window.scrollY > 400);
   }
   function lock(reason){
     if (vaultKeyBytes) vaultKeyBytes.fill(0);
@@ -2535,6 +2584,17 @@
     $("searchClear").hidden = true;
     render();
     $("searchInput").focus();
+  });
+  window.addEventListener("scroll", updateToTop, { passive: true });
+  window.addEventListener("resize", function(){ syncTopbarHeight(); updateToTop(); });
+  window.addEventListener("orientationchange", function(){ setTimeout(syncTopbarHeight, 60); });
+  /* 크롬 주소창이 접히거나 펼쳐져 보이는 영역이 바뀌어도 헤더·검색창 위치를 다시 맞춘다 */
+  if (window.visualViewport)
+    window.visualViewport.addEventListener("resize", syncTopbarHeight);
+  $("toTopBtn").addEventListener("click", function(){
+    var reduce = window.matchMedia &&
+      window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+    window.scrollTo({ top: 0, behavior: reduce ? "auto" : "smooth" });
   });
   $("list").addEventListener("click", function(ev){
     var btn = ev.target.closest("[data-action]");
